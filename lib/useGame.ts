@@ -50,6 +50,7 @@ function isWireTable(value: unknown): value is WireTableState {
     Array.isArray(value.players) &&
     Array.isArray(value.board) &&
     typeof value.pot === "number" &&
+    typeof value.currentBet === "number" &&
     typeof value.buttonIndex === "number" &&
     typeof value.handInProgress === "boolean" &&
     (value.actingPlayerId === null || typeof value.actingPlayerId === "string")

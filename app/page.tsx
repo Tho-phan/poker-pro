@@ -14,6 +14,13 @@ export default function Home() {
 
   const isYourTurn = state.table?.actingPlayerId != null && state.table.actingPlayerId === state.playerId;
   const inGame = Boolean(state.table && state.playerId);
+  const you = state.table?.players.find((p) => p.id === state.playerId);
+  // The server deals no more hands once you or every opponent is out, so that final table stays up.
+  const isBetweenHands = state.status === "joined" && state.table?.handInProgress === false;
+  const isOutOfChips = isBetweenHands && you?.stack === 0;
+  const isWinner =
+    isBetweenHands && !isOutOfChips && state.table?.players.every((p) => p.id === state.playerId || p.stack === 0);
+  const gameOverMessage = isOutOfChips ? "You're out of chips." : isWinner ? "You won the game!" : null;
 
   return (
     <main className={`page ${inGame ? "" : "page--entry"}`}>
@@ -66,12 +73,26 @@ export default function Home() {
         </div>
       ) : null}
 
+      {gameOverMessage && (
+        <div className="banner" role="status">
+          {gameOverMessage}{" "}
+          <button type="button" className="btn btn--primary" onClick={() => join(name.trim() || "Player")}>
+            New game
+          </button>
+        </div>
+      )}
+
       {state.table && state.playerId && (
         <Table table={state.table} playerId={state.playerId} lastResult={state.lastResult} />
       )}
 
       {state.legal && isYourTurn && (
-        <ActionBar legal={state.legal} pot={state.table?.pot ?? 0} onAct={act} />
+        <ActionBar
+          legal={state.legal}
+          pot={state.table?.pot ?? 0}
+          currentBet={state.table?.currentBet ?? 0}
+          onAct={act}
+        />
       )}
     </main>
   );

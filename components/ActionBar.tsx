@@ -7,6 +7,8 @@ interface ActionBarProps {
   legal: LegalActions;
   /** Current pot, for the percentage-of-pot sizing presets. */
   pot: number;
+  /** Highest total committed this street; raise sizes are "raise to" amounts above it. */
+  currentBet: number;
   onAct: (action: PlayerAction) => void;
 }
 
@@ -16,7 +18,7 @@ function clampAmount(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
-export function ActionBar({ legal, pot, onAct }: ActionBarProps) {
+export function ActionBar({ legal, pot, currentBet, onAct }: ActionBarProps) {
   const canSize = legal.canBet || legal.canRaise;
   // A short stack can leave min > max (no legal sized bet); only all-in remains.
   const canSizeInRange = canSize && legal.max >= legal.min;
@@ -26,16 +28,19 @@ export function ActionBar({ legal, pot, onAct }: ActionBarProps) {
   const [prevLegal, setPrevLegal] = useState(legal);
   const [draft, setDraft] = useState(String(legal.min));
   const [submitted, setSubmitted] = useState(false);
+  const [pickedPreset, setPickedPreset] = useState<string | null>(null);
   if (legal !== prevLegal) {
     setPrevLegal(legal);
     setDraft(String(legal.min));
     setSubmitted(false);
+    setPickedPreset(null);
   }
 
   const amount = clampAmount(Number(draft), legal.min, legal.max);
 
-  // A fraction-of-pot sizing, clamped to what's legal here.
-  const sizeFor = (fraction: number) => clampAmount(Math.round(fraction * pot), legal.min, legal.max);
+  // Pot-sized raise: call first, then raise by a fraction of the pot including that call.
+  const sizeFor = (fraction: number) =>
+    clampAmount(currentBet + fraction * (pot + legal.callAmount), legal.min, legal.max);
   const setSize = (value: number) => setDraft(String(value));
 
   // Guard against a fast double-click firing two actions before `legal` clears.
@@ -52,6 +57,9 @@ export function ActionBar({ legal, pot, onAct }: ActionBarProps) {
     { label: "75%", value: sizeFor(3 / 4) },
     { label: "Pot", value: sizeFor(1) },
   ];
+  // Clamping can give several presets the same amount; mark one, preferring the clicked one.
+  const matches = presets.filter((p) => p.value === amount);
+  const activePreset = (matches.find((p) => p.label === pickedPreset) ?? matches[0])?.label;
 
   return (
     <div className="action-bar">
@@ -88,9 +96,13 @@ export function ActionBar({ legal, pot, onAct }: ActionBarProps) {
               <button
                 key={p.label}
                 type="button"
-                className={`btn btn--preset ${amount === p.value ? "btn--preset-on" : ""}`}
+                className={`btn btn--preset ${p.label === activePreset ? "btn--preset-on" : ""}`}
+                aria-pressed={p.label === activePreset}
                 disabled={submitted}
-                onClick={() => setSize(p.value)}
+                onClick={() => {
+                  setPickedPreset(p.label);
+                  setSize(p.value);
+                }}
               >
                 {p.label}
               </button>

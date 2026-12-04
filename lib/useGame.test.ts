@@ -113,6 +113,11 @@ describe("parseServerMessage", () => {
     expect(parseServerMessage(JSON.stringify({ type: "joined", playerId: "x" }))).toBeNull();
   });
 
+  it("rejects a table state with no numeric currentBet", () => {
+    const state = { ...TABLE, currentBet: undefined };
+    expect(parseServerMessage(JSON.stringify({ type: "state", state }))).toBeNull();
+  });
+
   it("accepts valid frames", () => {
     expect(parseServerMessage(JSON.stringify({ type: "joined", playerId: "human-1", seat: 0 }))).toEqual({
       type: "joined",
